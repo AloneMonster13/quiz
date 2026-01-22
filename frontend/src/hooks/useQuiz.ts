@@ -64,7 +64,7 @@ export const useQuiz = () => {
     }
   }, []);
 
-  const submitAnswer = useCallback((selectedAnswer: string | null) => {
+  const submitAnswer = useCallback(async (selectedAnswer: string | null) => {
     const currentQuestion = quizState.questions[quizState.currentQuestionIndex];
     if (!currentQuestion) return;
 
@@ -94,20 +94,35 @@ export const useQuiz = () => {
       setShuffledOptions(shuffleOptions(quizState.questions[nextIndex].options));
     }
 
-    // If quiz is complete, save results
+    // ✅ Save to backend when quiz completes
     if (isComplete && currentUser) {
+      try {
+        await fetch(`${import.meta.env.VITE_BACKEND_URL || "http://localhost:5000"}/api/save-score`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: currentUser,
+            score: newScore,
+            totalQuestions: quizState.questions.length,
+            answers: newAnswers,
+          }),
+        });
+      } catch (err) {
+        console.error("Error saving score:", err);
+      }
+
       // Mark email as played
       setPlayedEmails(prev => [...prev, currentUser.toLowerCase()]);
-      
-      // Add to leaderboard
+
+      // Add to local leaderboard
       const newEntry: LeaderboardEntry = {
         email: currentUser,
         score: newScore,
         date: new Date().toISOString(),
       };
       setLeaderboard(prev => [...prev, newEntry].sort((a, b) => b.score - a.score));
-      
-      // Save user answers for review
+
+      // Save user answers locally too
       setUserAnswers({
         email: currentUser,
         answers: newAnswers,
@@ -119,22 +134,19 @@ export const useQuiz = () => {
   const currentQuestion = quizState.questions[quizState.currentQuestionIndex];
 
   return {
-    // Auth
     currentUser,
     login,
     logout,
     hasUserPlayed,
     getUserScore,
     getUserAnswers,
-    
-    // Quiz
+
     quizState,
     currentQuestion,
     shuffledOptions,
     startQuiz,
     submitAnswer,
-    
-    // Leaderboard
+
     leaderboard,
   };
 };

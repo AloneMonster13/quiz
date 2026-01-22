@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 interface EmailLoginProps {
-  onLogin?: (email: string) => void;
+  onLogin?: (email: string, hasPlayed: boolean) => void; // return if user already played
 }
 
 export const EmailLogin = ({ onLogin }: EmailLoginProps) => {
@@ -15,39 +15,40 @@ export const EmailLogin = ({ onLogin }: EmailLoginProps) => {
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  // ✅ Dynamic backend URL: local or deployed
+  // Backend API base
   const API_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
 
-  // 🔹 Save email to backend
+  // 🔹 Save email to backend & get if user already played
   const saveEmailToDB = async (email: string) => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_URL}/addUser`, {
+
+      const res = await fetch(`${API_URL}/api/quiz/addUser`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
       });
+
       const data = await res.json();
       setLoading(false);
 
       if (!res.ok) {
-        // If email exists, allow login anyway
-        if (data.message === 'Email already exists') {
-          setToast('✅ Welcome back!');
-          setTimeout(() => setToast(null), 3000);
-          return true;
-        }
         setError(data.message || 'Error saving email');
         return false;
       }
 
-      // New email added
-      setToast('✅ Email saved successfully!');
+      // Show toast depending on new or returning user
+      if (data.hasPlayed) {
+        setToast('✅ Welcome back! You already completed the quiz.');
+      } else {
+        setToast('✅ Email saved! You can start the quiz now.');
+      }
       setTimeout(() => setToast(null), 3000);
-      return true;
+
+      return { hasPlayed: data.hasPlayed, user: data.user };
     } catch (err) {
-      console.error('API Error:', err);
-      setError('Failed to save email. Check your backend.');
+      console.error(err);
+      setError('Failed to save email. Check backend.');
       setLoading(false);
       return false;
     }
@@ -68,10 +69,14 @@ export const EmailLogin = ({ onLogin }: EmailLoginProps) => {
       return;
     }
 
-    const success = await saveEmailToDB(email.trim().toLowerCase());
-    if (!success) return;
+    const result = await saveEmailToDB(email.trim().toLowerCase());
+    if (!result) return;
 
-    onLogin && onLogin(email.trim().toLowerCase());
+    // ✅ Send email and hasPlayed flag to parent
+    onLogin && onLogin(email.trim().toLowerCase(), result.hasPlayed);
+
+    // ✅ Save to localStorage for future reference
+    localStorage.setItem('quiz_email', email.trim().toLowerCase());
   };
 
   return (
@@ -147,7 +152,11 @@ export const EmailLogin = ({ onLogin }: EmailLoginProps) => {
                 }}
                 className="h-12 pl-4 pr-4 text-base bg-background/50 border-border/50 focus:border-primary focus:ring-primary/20"
               />
-              {error && <motion.p initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="text-destructive text-sm">{error}</motion.p>}
+              {error && (
+                <motion.p initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="text-destructive text-sm">
+                  {error}
+                </motion.p>
+              )}
 
               <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
                 <Button

@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { Trophy, Medal, Award, ArrowLeft, Crown } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -13,6 +13,7 @@ interface LeaderboardProps {
   onBack: () => void;
 }
 
+// Rank icons for top 3
 const getRankIcon = (rank: number) => {
   switch (rank) {
     case 1:
@@ -26,6 +27,7 @@ const getRankIcon = (rank: number) => {
   }
 };
 
+// Rank background styles for top 3
 const getRankStyle = (rank: number) => {
   switch (rank) {
     case 1:
@@ -40,7 +42,7 @@ const getRankStyle = (rank: number) => {
 };
 
 export const Leaderboard = ({ entries, currentUserEmail, onBack }: LeaderboardProps) => {
-  // Sort entries by score (descending) and assign ranks
+  // Sort entries by score descending and assign ranks
   const sortedEntries = [...entries]
     .sort((a, b) => b.score - a.score)
     .map((entry, index) => ({ ...entry, rank: index + 1 }));
